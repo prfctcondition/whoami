@@ -1385,6 +1385,62 @@
   $("doneSettingsBtn").onclick = closeSettingsModal;
   $("settingAutostart").addEventListener("change", saveSettingToggle);
   $("settingMinimizeToTray").addEventListener("change", saveSettingToggle);
+
+  $("btnExportWhoami").onclick = async () => {
+    const bridge = api();
+    if (!bridge || typeof bridge.export_whoami !== "function") {
+      showToast("export unavailable", true);
+      return;
+    }
+    const btn = $("btnExportWhoami");
+    btn.disabled = true;
+    btn.textContent = "exporting...";
+    try {
+      const res = await bridge.export_whoami();
+      if (!res.ok) {
+        showToast(res.error || "export failed", true);
+        return;
+      }
+      if (res.data && res.data.cancelled) return;
+      showToast((res.data && res.data.message) || "exported");
+    } catch (e) {
+      showToast("export failed", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "export .whoami";
+    }
+  };
+
+  async function runWhoamiImport(btn, { idleLabel = "import .whoami", closeModal = false } = {}) {
+    const bridge = api();
+    if (!bridge || typeof bridge.import_whoami !== "function") {
+      showToast("import unavailable", true);
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "importing...";
+    try {
+      const res = await bridge.import_whoami();
+      if (!res.ok) {
+        showToast(res.error || "import failed", true);
+        return;
+      }
+      if (res.data && res.data.cancelled) return;
+      if (closeModal) closeImport();
+      showToast((res.data && res.data.message) || "imported");
+      await loadAccounts();
+    } catch (e) {
+      showToast("import failed", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = idleLabel;
+    }
+  }
+
+  $("btnImportWhoami").onclick = () =>
+    runWhoamiImport($("btnImportWhoami"), { idleLabel: "import .whoami" });
+  $("importWhoamiFromModalBtn").onclick = () =>
+    runWhoamiImport($("importWhoamiFromModalBtn"), { idleLabel: ".whoami", closeModal: true });
   $("settingsModal").addEventListener("click", (event) => {
     if (event.target === $("settingsModal")) closeSettingsModal();
   });

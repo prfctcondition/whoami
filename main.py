@@ -720,6 +720,226 @@ class Api:
         except Exception as error:
             return self._fail("import_accounts", error)
 
+    @staticmethod
+    def _normalize_dialog_path(result: Any) -> str:
+        if isinstance(result, (list, tuple)):
+            return str(result[0]).strip() if result else ""
+        return str(result or "").strip()
+
+    def export_whoami_to_path(self, target_path: str | Path) -> dict[str, Any]:
+        self._require_unlocked()
+        path = Path(target_path)
+        if path.suffix.lower() != ".whoami":
+            path = path.with_suffix(".whoami")
+
+        exported_accounts: list[dict[str, Any]] = []
+        skipped = 0
+        for account in self._db.list_accounts():
+            username = str(account.get("username") or "").strip()
+            if not username:
+                skipped += 1
+                continue
+            try:
+                password = self._crypto.decrypt(str(account.get("password_enc") or ""))
+            except Exception:
+                LOGGER.warning("Skipping %s during export: unable to decrypt", username)
+                skipped += 1
+                continue
+
+            exported_accounts.append(
+                {
+                    "username": username,
+                    "password": password,
+                    "riot_id": str(account.get("riot_id") or ""),
+                    "region": str(account.get("region") or ""),
+                    "rank_tier": str(account.get("rank_tier") or "UNRANKED"),
+                    "rank_division": str(account.get("rank_division") or ""),
+                    "rank_lp": int(account.get("rank_lp") or 0),
+                    "level": int(account.get("level") or 0),
+                    "blue_essence": int(account.get("blue_essence") or 0),
+                    "riot_points": int(account.get("riot_points") or 0),
+                    "skins": self._safe_skins(account.get("skins_json")),
+                    "status": str(account.get("status") or "NEW"),
+                    "ban_type": str(account.get("ban_type") or "NONE"),
+                    "ban_until": str(account.get("ban_until") or ""),
+                    "last_updated": str(account.get("last_updated") or ""),
+                }
+            )
+
+        payload = {
+            "format": "whoami-backup",
+            "version": 1,
+            "app_version": APP_VERSION,
+            "exported_at": _utc_now(),
+            "accounts": exported_accounts,
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return {
+            "exported": len(exported_accounts),
+            "skipped": skipped,
+            "path": str(path),
+        }
+
+    def import_whoami_from_path(self, source_path: str | Path) -> dict[str, Any]:
+        self._require_unlocked()
+        path = Path(source_path)
+        if not path.is_file():
+            raise ValueError("Backup file not found")
+
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8-sig"))
+        except Exception as exc:
+            raise ValueError("Invalid .whoami file") from exc
+
+        if (
+            not isinstance(payload, dict)
+            or payload.get("format") != "whoami-backup"
+            or not isinstance(payload.get("accounts"), list)
+        ):
+            raise ValueError("Unsupported .whoami file format")
+
+        existing = {
+            str(account.get("username") or "").casefold()
+            for account in self._db.list_accounts()
+        }
+        seen = set(existing)
+        added = 0
+        skipped = 0
+
+        for item in payload["accounts"]:
+            if not isinstance(item, dict):
+                skipped += 1
+                continue
+            username = str(item.get("username") or "").strip()
+            password = str(item.get("password") or "").strip()
+            if not username or not password:
+                skipped += 1
+                continue
+
+            lookup_key = username.casefold()
+            if lookup_key in seen:
+                skipped += 1
+                continue
+
+            raw_status = str(item.get("status") or "NEW").strip().upper()
+            status = raw_status if raw_status in VALID_ACCOUNT_STATUSES else "NEW"
+            raw_ban = str(item.get("ban_type") or "NONE").strip().upper()
+            ban_type = raw_ban if raw_ban in {"NONE", "TEMP", "PERM"} else "NONE"
+            skins = item.get("skins")
+            skins_list = skins if isinstance(skins, list) else []
+
+            try:
+                encrypted = self._crypto.encrypt(password)
+                self._db.add_account(
+                    username=username,
+                    password_enc=encrypted,
+                    riot_id=str(item.get("riot_id") or ""),
+                    region=str(item.get("region") or ""),
+                    rank_tier=str(item.get("rank_tier") or "UNRANKED"),
+                    rank_division=str(item.get("rank_division") or ""),
+                    rank_lp=max(0, int(item.get("rank_lp") or 0)),
+                    level=max(0, int(item.get("level") or 0)),
+                    blue_essence=max(0, int(item.get("blue_essence") or 0)),
+                    riot_points=max(0, int(item.get("riot_points") or 0)),
+                    skins_json=json.dumps(skins_list, ensure_ascii=False),
+                    status=status,
+                    ban_type=ban_type,
+                    ban_until=str(item.get("ban_until") or ""),
+                    has_session=0,
+                    last_updated=str(item.get("last_updated") or ""),
+                )
+            except AccountAlreadyExistsError:
+                skipped += 1
+                seen.add(lookup_key)
+                continue
+            except Exception as exc:
+                LOGGER.warning("Unable to import %s from .whoami: %s", username, exc)
+                skipped += 1
+                continue
+
+            added += 1
+            seen.add(lookup_key)
+
+        return {
+            "added": added,
+            "skipped": skipped,
+            "total": added + skipped,
+            "path": str(path),
+        }
+
+    def export_whoami(self) -> dict[str, Any]:
+        try:
+            self._require_unlocked()
+            if self._window is None:
+                raise RuntimeError("Window is unavailable")
+            import webview
+
+            dialog_type = getattr(
+                getattr(webview, "FileDialog", None),
+                "SAVE",
+                getattr(webview, "SAVE_DIALOG", 30),
+            )
+            result = self._window.create_file_dialog(
+                dialog_type,
+                save_filename="accounts.whoami",
+                file_types=("whoami backup (*.whoami)", "All files (*.*)"),
+            )
+            selected = self._normalize_dialog_path(result)
+            if not selected:
+                return self._ok({"cancelled": True})
+
+            summary = self.export_whoami_to_path(selected)
+            return self._ok(
+                {
+                    "cancelled": False,
+                    **summary,
+                    "message": f"Exported {summary['exported']} accounts.",
+                }
+            )
+        except Exception as error:
+            return self._fail("export_whoami", error)
+
+    def import_whoami(self) -> dict[str, Any]:
+        try:
+            self._require_unlocked()
+            if self._is_scan_running():
+                raise RuntimeError("Stop batch scan before importing accounts")
+            if self._window is None:
+                raise RuntimeError("Window is unavailable")
+            import webview
+
+            dialog_type = getattr(
+                getattr(webview, "FileDialog", None),
+                "OPEN",
+                getattr(webview, "OPEN_DIALOG", 10),
+            )
+            result = self._window.create_file_dialog(
+                dialog_type,
+                allow_multiple=False,
+                file_types=("whoami backup (*.whoami)", "All files (*.*)"),
+            )
+            selected = self._normalize_dialog_path(result)
+            if not selected:
+                return self._ok({"cancelled": True})
+
+            summary = self.import_whoami_from_path(selected)
+            msg = f"Imported {summary['added']} accounts"
+            if summary["skipped"] > 0:
+                msg += f" ({summary['skipped']} skipped)"
+            return self._ok(
+                {
+                    "cancelled": False,
+                    **summary,
+                    "message": msg + ".",
+                }
+            )
+        except Exception as error:
+            return self._fail("import_whoami", error)
+
     def _persist_lcu_snapshot(
         self,
         account_id: int,

@@ -368,10 +368,13 @@
 
       <div id="importResultMsg" class="hidden text-[16px] mb-3 px-3 py-2 rounded-xl bg-white/10 border border-white/25 text-white"></div>
 
-      <div class="flex justify-end gap-2">
-        <button id="cancelImportBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-zinc-800 border border-white/15 text-zinc-300 transition">close</button>
-        <button id="confirmImportBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-white/10 border border-white/30 text-white transition">import</button>
-        <button id="confirmImportScanBtn" class="h-8 px-4 rounded-full text-[16px] bg-white text-black hover:bg-zinc-200 transition">scan now</button>
+      <div class="flex items-center justify-between gap-2">
+        <button id="importWhoamiFromModalBtn" type="button" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-white/10 border border-white/15 text-zinc-300 hover:text-white transition" title="import from .whoami backup file">.whoami</button>
+        <div class="flex justify-end gap-2">
+          <button id="cancelImportBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-zinc-800 border border-white/15 text-zinc-300 transition">close</button>
+          <button id="confirmImportBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-white/10 border border-white/30 text-white transition">import</button>
+          <button id="confirmImportScanBtn" class="h-8 px-4 rounded-full text-[16px] bg-white text-black hover:bg-zinc-200 transition">scan now</button>
+        </div>
       </div>
     </div>
   </div>
@@ -452,6 +455,14 @@
           </div>
           <input id="settingMinimizeToTray" type="checkbox" class="w-4 h-4 accent-white cursor-pointer" />
         </label>
+        <div class="oled-card rounded-xl px-3.5 py-2.5">
+          <div class="text-zinc-200">backup (.whoami)</div>
+          <div class="text-[14px] text-zinc-500 mb-2.5">export or import accounts with stats &amp; skins</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnExportWhoami" type="button" class="h-8 px-3 rounded-full text-[15px] bg-[#141417] hover:bg-white/10 hover:text-white border border-white/15 text-zinc-300 transition">export .whoami</button>
+            <button id="btnImportWhoami" type="button" class="h-8 px-3 rounded-full text-[15px] bg-[#141417] hover:bg-white/10 hover:text-white border border-white/15 text-zinc-300 transition">import .whoami</button>
+          </div>
+        </div>
       </div>
       <div class="flex items-center justify-between mt-5">
         <span id="settingsVersion" class="text-[15px] text-zinc-500">v—</span>

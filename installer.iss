@@ -1,6 +1,6 @@
 ; Inno Setup Script for whoami
 #define MyAppName "whoami"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "prfctcondition"
 #define MyAppURL "https://github.com/prfctcondition/whoami"
 #define MyAppExeName "whoami.exe"
