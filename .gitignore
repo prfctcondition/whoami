@@ -1,0 +1,23 @@
+# user data & sensitive local files
+data/accounts.db*
+data/sessions/
+data/skins_cache.json
+
+# build & packaging artifacts
+build/
+dist/
+*.spec
+
+# python cache & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+
+# dev / mock / temporary test files
+ui/_mock_*
+dev_preview_server.mjs
+test_step*.py
+*.log

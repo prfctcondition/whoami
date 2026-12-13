@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>whoami</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400&family=VT323&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"VT323"', '"IBM Plex Mono"', "monospace"],
+            mono: ['"VT323"', '"IBM Plex Mono"', "monospace"],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-main: "VT323", "IBM Plex Mono", monospace;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      font-family: var(--font-main);
+      font-weight: 400;
+    }
+    input, textarea {
+      user-select: text;
+    }
+    html {
+      margin: 0;
+      background-color: #000000;
+    }
+    body {
+      margin: 0;
+      background-color: #000000;
+      color: #f4f4f5;
+      font-family: "VT323", "IBM Plex Mono", monospace;
+      font-weight: 400;
+      font-size: 18px;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+      text-transform: lowercase;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      -webkit-font-smoothing: none;
+    }
+    .preserve-case {
+      text-transform: none;
+    }
+    .oled-panel {
+      background-color: #0b0b0d;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .oled-card {
+      background-color: #121215;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .oled-input {
+      background-color: #141417;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+    .oled-input:focus {
+      outline: none;
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+    .pixel-logo {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .pywebview-drag-region {
+      -webkit-app-region: drag;
+    }
+    .no-drag {
+      -webkit-app-region: no-drag;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+    /* Replace status badge with sign in flush on the right edge on hover */
+    .account-row .status-slot {
+      opacity: 1;
+      transition: opacity 0.12s ease;
+    }
+    .account-row .hover-login-btn {
+      position: absolute;
+      right: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .account-row:hover .status-slot,
+    .account-row.is-active-login .status-slot {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .account-row:hover .hover-login-btn,
+    .account-row.is-active-login .hover-login-btn {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+    @media (max-width: 1279px) {
+      #detailsPanel.flex {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.5rem;
+        bottom: 0.5rem;
+        z-index: 30;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9);
+      }
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-black text-zinc-100 text-[18px]">
+
+  <!-- TOP BAR (Frameless drag region) -->
+  <header id="titleBar" class="pywebview-drag-region h-14 px-3 flex items-center justify-between gap-3 shrink-0 bg-black">
+    <!-- Left: Logo -->
+    <div class="flex items-center gap-2.5 min-w-[140px]">
+      <img
+        id="logoImg"
+        src="whoami.png"
+        alt="whoami"
+        class="pixel-logo h-6 w-auto object-contain"
+        onerror="this.classList.add('hidden'); document.getElementById('logoFallback').classList.remove('hidden');"
+      />
+      <span id="logoFallback" class="hidden text-[22px] tracking-wide text-white">$~: whoami</span>
+    </div>
+
+    <!-- Center: Search -->
+    <div class="no-drag flex-1 max-w-xl relative">
+      <svg class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="search riot id, login, or skin..."
+        class="no-drag oled-input w-full h-9 pl-10 pr-9 rounded-full text-[18px] placeholder:text-zinc-500 transition-colors"
+      />
+      <button
+        id="clearSearchBtn"
+        class="no-drag hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white text-[16px]"
+        title="clear search"
+      >✕</button>
+    </div>
+
+    <!-- Right: Actions & Window Controls -->
+    <div class="no-drag flex items-center gap-2">
+      <button
+        id="btnRefreshCurrent"
+        class="no-drag h-8 px-3.5 rounded-full text-[16px] bg-[#141417] hover:bg-zinc-800 border border-white/15 text-zinc-200 transition whitespace-nowrap"
+        title="read data from the open league/riot client and save session"
+      >sync client</button>
+
+      <button
+        id="btnImport"
+        class="no-drag h-8 px-4 rounded-full text-[16px] bg-white text-black hover:bg-zinc-200 transition whitespace-nowrap"
+        title="import login:password list"
+      >+ import</button>
+
+      <div id="windowControls" class="no-drag hidden items-center gap-1 ml-1.5 pl-2 border-l border-white/10">
+        <button id="winMin" class="no-drag w-7 h-7 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center text-[16px] transition" title="minimize">─</button>
+        <button id="winMax" class="no-drag w-7 h-7 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center text-[16px] transition" title="maximize">□</button>
+        <button id="winClose" class="no-drag w-7 h-7 rounded-full hover:bg-white hover:text-black text-zinc-400 flex items-center justify-center text-[16px] transition" title="close">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- DYNAMIC ACTIVITY BANNER (shown only during sign-in or scan) -->
+  <div id="activityBanner" class="hidden mx-2 mb-2 px-4 py-2 rounded-xl oled-card flex items-center justify-between gap-3 text-[16px] shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span id="activityDot" class="w-2 h-2 rounded-full bg-white animate-pulse shrink-0"></span>
+      <span id="activityText" class="text-zinc-200 truncate">working...</span>
+    </div>
+    <button id="btnStopScan" class="hidden px-3 py-0.5 rounded-full bg-white/10 text-white hover:bg-white hover:text-black border border-white/25 transition text-[15px]">
+      stop scan
+    </button>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="relative flex-1 min-h-0 px-2 pb-2 flex gap-2">
+
+    <!-- LEFT SIDEBAR: Filters -->
+    <aside class="w-56 shrink-0 rounded-2xl oled-panel p-3 flex flex-col gap-5 overflow-y-auto">
+      <div>
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-[15px] tracking-wider text-zinc-500">servers</span>
+          <span id="totalCountBadge" class="text-[15px] text-zinc-500">0</span>
+        </div>
+        <div id="regionFilters" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div>
+        <div class="mb-2 px-1">
+          <span class="text-[15px] tracking-wider text-zinc-500">status</span>
+        </div>
+        <div id="statusFilters" class="flex flex-col gap-1"></div>
+      </div>
+
+      <div class="mt-auto pt-3 border-t border-white/10 flex flex-col gap-2.5">
+        <button
+          id="btnStartScan"
+          class="hidden w-full h-9 rounded-xl bg-[#141417] hover:bg-white hover:text-black border border-white/15 text-[16px] text-zinc-200 transition"
+        >scan new</button>
+        <div id="sidebarStats" class="px-1 text-[15px] text-zinc-500 flex justify-between">
+          <span>shown: <span id="visibleCount" class="text-zinc-200">0</span></span>
+          <span id="sessionCountText">sessions: 0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: Accounts Table -->
+    <main class="flex-1 min-w-0 rounded-2xl oled-panel flex flex-col overflow-hidden">
+      <!-- Table Header -->
+      <div class="grid grid-cols-[minmax(190px,1.5fr)_68px_146px_142px_64px_126px] gap-2 px-4 py-2 border-b border-white/10 text-[15px] tracking-wider text-zinc-500 shrink-0">
+        <div>account</div>
+        <div>server</div>
+        <div>rank</div>
+        <div>lvl / be / rp</div>
+        <div>skins</div>
+        <div class="text-right">status</div>
+      </div>
+
+      <!-- Rows Container -->
+      <div id="accountsList" class="flex-1 overflow-y-auto divide-y divide-white/[0.05]"></div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden flex-1 flex-col items-center justify-center text-center p-8 text-zinc-500">
+        <div class="text-[20px] text-zinc-200 mb-1">no accounts found</div>
+        <div class="text-[16px] max-w-xs text-zinc-500">import a <span class="text-zinc-300">login:password</span> list or clear active filters.</div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: Account Details & Skins -->
+    <aside id="detailsPanel" class="hidden w-80 shrink-0 rounded-2xl oled-panel flex-col overflow-hidden">
+      <div class="p-4 border-b border-white/10 flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div id="detailRiotId" class="preserve-case text-[21px] leading-tight text-white truncate">—</div>
+          <div id="detailUsername" class="preserve-case text-[15px] text-zinc-500 truncate mt-0.5">—</div>
+        </div>
+        <button id="closeDetailsBtn" class="w-7 h-7 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center text-[16px] shrink-0" title="close">✕</button>
+      </div>
+
+      <div class="p-4 border-b border-white/10 space-y-3 text-[16px]">
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-500">status</span>
+          <span id="detailStatusBadge"></span>
+        </div>
+
+        <div id="detailBanRow" class="hidden px-3 py-2 rounded-xl bg-white/[0.06] border border-white/30 text-white text-[15px] leading-snug tracking-wide"></div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="oled-card rounded-xl p-2 text-center">
+            <div class="text-[14px] text-zinc-500">level</div>
+            <div id="detailLevel" class="text-[20px] text-white mt-0.5">0</div>
+          </div>
+          <div class="oled-card rounded-xl p-2 text-center">
+            <div class="text-[14px] text-zinc-500">be</div>
+            <div id="detailBE" class="text-[20px] text-zinc-200 mt-0.5">0</div>
+          </div>
+          <div class="oled-card rounded-xl p-2 text-center">
+            <div class="text-[14px] text-zinc-500">rp</div>
+            <div id="detailRP" class="text-[20px] text-zinc-400 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button id="detailLoginBtn" class="flex-1 h-8 rounded-full bg-white text-black hover:bg-zinc-200 text-[16px] transition">
+            sign in
+          </button>
+          <button id="detailDeleteBtn" class="h-8 px-3.5 rounded-full bg-[#141417] hover:bg-white/10 hover:text-white border border-white/15 text-zinc-400 text-[16px] transition">
+            delete
+          </button>
+        </div>
+      </div>
+
+      <!-- Skins List -->
+      <div class="p-3 border-b border-white/10 flex items-center justify-between gap-2">
+        <span class="text-[15px] tracking-wider text-zinc-500">
+          skins (<span id="detailSkinsCount">0</span>)
+        </span>
+        <input
+          id="skinSearchInput"
+          type="text"
+          placeholder="filter skins..."
+          class="oled-input h-7 px-2.5 rounded-full text-[15px] w-40 placeholder:text-zinc-600"
+        />
+      </div>
+      <div id="detailSkinsList" class="flex-1 overflow-y-auto p-2 space-y-1 text-[16px]"></div>
+    </aside>
+  </div>
+
+  <!-- IMPORT MODAL -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="oled-panel w-full max-w-lg rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-[20px] tracking-wider text-white">import accounts</h2>
+        <button id="closeImportModal" class="text-zinc-500 hover:text-white text-[16px]">✕</button>
+      </div>
+      <p class="text-[16px] text-zinc-400 mb-3 leading-snug">
+        paste one account per line as <span class="text-white">login:password</span>. existing logins are skipped automatically.
+      </p>
+      <textarea
+        id="importTextarea"
+        rows="8"
+        placeholder="user1:pass123&#10;user2:qwerty456"
+        class="preserve-case oled-input w-full rounded-xl p-3 text-[17px] resize-none mb-3"
+      ></textarea>
+
+      <div id="importResultMsg" class="hidden text-[16px] mb-3 px-3 py-2 rounded-xl bg-white/10 border border-white/25 text-white"></div>
+
+      <div class="flex justify-end gap-2">
+        <button id="cancelImportBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-zinc-800 border border-white/15 text-zinc-300 transition">close</button>
+        <button id="confirmImportBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-white/10 border border-white/30 text-white transition">import</button>
+        <button id="confirmImportScanBtn" class="h-8 px-4 rounded-full text-[16px] bg-white text-black hover:bg-zinc-200 transition">scan now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SKINS MODAL -->
+  <div id="skinsModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="oled-panel w-full max-w-lg max-h-[80vh] rounded-2xl p-5 shadow-2xl flex flex-col">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div class="min-w-0">
+          <h2 class="text-[20px] tracking-wider text-white">skins</h2>
+          <p id="skinsModalTitle" class="preserve-case text-[15px] text-zinc-500 truncate mt-0.5">—</p>
+        </div>
+        <button id="closeSkinsModal" class="text-zinc-500 hover:text-white text-[16px] shrink-0">✕</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span id="skinsModalCount" class="text-[15px] text-zinc-500">0 skins</span>
+        <input
+          id="skinsModalSearch"
+          type="text"
+          placeholder="search skins..."
+          class="oled-input h-8 px-3 rounded-full text-[16px] w-56 placeholder:text-zinc-600"
+        />
+      </div>
+      <div id="skinsModalList" class="flex-1 min-h-0 overflow-y-auto space-y-1 text-[16px]"></div>
+    </div>
+  </div>
+
+  <!-- DELETE CONFIRMATION MODAL -->
+  <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="oled-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h2 class="text-[20px] tracking-wider text-white">delete account?</h2>
+      <p id="deleteModalText" class="text-[16px] text-zinc-400 leading-snug mt-2"></p>
+      <p class="text-[15px] text-zinc-500 leading-snug mt-2">saved session data for this account will also be removed.</p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="cancelDeleteBtn" class="h-8 px-4 rounded-full text-[16px] bg-[#141417] hover:bg-zinc-800 border border-white/15 text-zinc-300 transition">cancel</button>
+        <button id="confirmDeleteBtn" class="h-8 px-4 rounded-full text-[16px] bg-white text-black hover:bg-zinc-200 transition">delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-4 right-4 z-50 px-4 py-2 rounded-xl oled-card text-[16px] text-zinc-100 shadow-2xl border border-white/20"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
