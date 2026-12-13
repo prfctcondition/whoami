@@ -18,6 +18,7 @@
     modalSkins: [],
     pendingDeleteId: null,
     pendingPasswordId: null,
+    updateReleaseUrl: "",
     isImporting: false,
     booted: false,
   };
@@ -737,6 +738,7 @@
         hideBanner();
         showToast(st.message || "done", st.result !== "OK");
         await loadAccounts();
+    checkForUpdates();
       }
     }, 1000);
   }
@@ -781,6 +783,7 @@
         updateScanButton();
         showBanner(st.message || "scanning...", true);
         await loadAccounts();
+    checkForUpdates();
       } else {
         clearInterval(state.scanPollTimer);
         state.isScanning = false;
@@ -788,6 +791,7 @@
         updateScanButton();
         showToast(st.message || "scan complete");
         await loadAccounts();
+    checkForUpdates();
       }
     }, 1500);
   }
@@ -839,6 +843,7 @@
       closePasswordModal();
       showToast(res.data.message || "password updated");
       await loadAccounts();
+    checkForUpdates();
     } finally {
       button.disabled = false;
       button.textContent = "save";
@@ -864,6 +869,7 @@
       if (state.selectedId === accountId) closeDetails();
       showToast(res.data.message || "account deleted");
       await loadAccounts();
+    checkForUpdates();
     } finally {
       button.disabled = false;
       button.textContent = "delete";
@@ -1027,6 +1033,7 @@
     }
 
     await loadAccounts();
+    checkForUpdates();
 
     if (typeof bridge.get_scan_status === "function") {
       try {
@@ -1093,6 +1100,7 @@
       }
       showToast(res.data.message || "account synced");
       await loadAccounts();
+    checkForUpdates();
     } finally {
       hideBanner();
       button.disabled = false;
@@ -1204,6 +1212,7 @@
       : [];
 
     await loadAccounts();
+    checkForUpdates();
 
     if (scanAfter) {
       if (addedIds.length > 0 && typeof bridge.start_scan === "function") {
@@ -1292,6 +1301,47 @@
     }
   });
 
+  // Update modal
+  function openUpdateModal(data) {
+    state.updateReleaseUrl = String(data.url || "");
+    $("updateLatestVersion").textContent = data.latest_version ? `v${data.latest_version}` : "new";
+    $("updateCurrentVersion").textContent = data.current_version ? `v${data.current_version}` : "—";
+    $("updateModal").classList.remove("hidden");
+  }
+
+  function closeUpdateModal() {
+    $("updateModal").classList.add("hidden");
+  }
+
+  async function checkForUpdates() {
+    const bridge = api();
+    if (!bridge || typeof bridge.check_for_updates !== "function") return;
+    try {
+      const res = await bridge.check_for_updates();
+      if (res && res.ok && res.data && res.data.update_available) {
+        openUpdateModal(res.data);
+      }
+    } catch (e) {
+      // silent by design
+    }
+  }
+
+  $("cancelUpdateBtn").onclick = closeUpdateModal;
+  $("openUpdateBtn").onclick = async () => {
+    const bridge = api();
+    if (bridge && typeof bridge.open_releases_page === "function") {
+      try {
+        await bridge.open_releases_page(state.updateReleaseUrl);
+      } catch (e) {
+        // ignore
+      }
+    }
+    closeUpdateModal();
+  };
+  $("updateModal").addEventListener("click", (event) => {
+    if (event.target === $("updateModal")) closeUpdateModal();
+  });
+
   // Settings modal
   async function openSettingsModal() {
     const bridge = api();
@@ -1301,6 +1351,7 @@
         if (res && res.ok && res.data) {
           $("settingAutostart").checked = Boolean(res.data.autostart);
           $("settingMinimizeToTray").checked = Boolean(res.data.minimize_to_tray);
+          $("settingsVersion").textContent = res.data.version ? `v${res.data.version}` : "v—";
         }
       } catch (e) {
         showToast("failed to load settings", true);
@@ -1346,6 +1397,8 @@
     if (event.key !== "Escape") return;
     if (!$("rankFilterMenu").classList.contains("hidden")) {
       $("rankFilterMenu").classList.add("hidden");
+    } else if (!$("updateModal").classList.contains("hidden")) {
+      closeUpdateModal();
     } else if (!$("settingsModal").classList.contains("hidden")) {
       closeSettingsModal();
     } else if (!$("passwordModal").classList.contains("hidden")) {

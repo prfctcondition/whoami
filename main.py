@@ -7,11 +7,21 @@ import logging
 import sys
 import threading
 import time
+import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from config import SESSIONS_DIR, UI_DIR, ensure_data_dirs
+import requests
+
+from config import (
+    APP_VERSION,
+    GITHUB_RELEASES_API,
+    GITHUB_RELEASES_URL,
+    SESSIONS_DIR,
+    UI_DIR,
+    ensure_data_dirs,
+)
 from core.crypto import CryptoError, CryptoLockedError, CryptoManager
 from core.database import (
     AccountAlreadyExistsError,
@@ -161,6 +171,18 @@ def _format_ban_message(ban_type: str, ban_until: str, *, prefix: str = "Account
     if ban_until:
         return f"{prefix}: temporary ban until {ban_until}."
     return f"{prefix}: banned."
+
+
+def _parse_version(value: str) -> tuple[int, ...]:
+    """Parse a tag/version like 'v1.0.2' into a comparable integer tuple."""
+    cleaned = str(value or "").strip().lstrip("vV")
+    parts: list[int] = []
+    for chunk in cleaned.split("."):
+        digits = "".join(ch for ch in chunk if ch.isdigit())
+        if not digits:
+            break
+        parts.append(int(digits))
+    return tuple(parts) if parts else (0,)
 
 
 class Api:
@@ -346,6 +368,7 @@ class Api:
                 {
                     "autostart": _get_autostart_enabled(),
                     "minimize_to_tray": self._is_minimize_to_tray(),
+                    "version": APP_VERSION,
                 }
             )
         except Exception as error:
@@ -367,11 +390,62 @@ class Api:
                 {
                     "autostart": _get_autostart_enabled(),
                     "minimize_to_tray": self._is_minimize_to_tray(),
+                    "version": APP_VERSION,
                     "message": "Settings saved.",
                 }
             )
         except Exception as error:
             return self._fail("update_settings", error)
+
+    def check_for_updates(self) -> dict[str, Any]:
+        """Silently check GitHub Releases for a newer version."""
+        try:
+            response = requests.get(
+                GITHUB_RELEASES_API,
+                timeout=4.0,
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": f"whoami/{APP_VERSION}",
+                },
+            )
+            if response.status_code != 200:
+                return self._ok({"update_available": False, "current_version": APP_VERSION})
+            payload = response.json()
+            if not isinstance(payload, dict):
+                return self._ok({"update_available": False, "current_version": APP_VERSION})
+
+            latest_tag = str(payload.get("tag_name") or "").strip()
+            latest_version = latest_tag.lstrip("vV")
+            release_url = str(payload.get("html_url") or GITHUB_RELEASES_URL).strip()
+            if not release_url.startswith(f"https://github.com/"):
+                release_url = GITHUB_RELEASES_URL
+
+            is_newer = bool(
+                latest_version
+                and _parse_version(latest_version) > _parse_version(APP_VERSION)
+            )
+            return self._ok(
+                {
+                    "update_available": is_newer,
+                    "current_version": APP_VERSION,
+                    "latest_version": latest_version or APP_VERSION,
+                    "tag": latest_tag,
+                    "url": release_url,
+                }
+            )
+        except Exception:
+            LOGGER.debug("Update check skipped or failed", exc_info=True)
+            return self._ok({"update_available": False, "current_version": APP_VERSION})
+
+    def open_releases_page(self, url: Any = None) -> dict[str, Any]:
+        try:
+            target = str(url or GITHUB_RELEASES_URL).strip()
+            if not target.startswith("https://github.com/prfctcondition/whoami"):
+                target = GITHUB_RELEASES_URL
+            webbrowser.open(target)
+            return self._ok({"opened": True})
+        except Exception as error:
+            return self._fail("open_releases_page", error)
 
     def get_window_size(self) -> dict[str, Any]:
         try:
@@ -750,8 +824,12 @@ class Api:
             if matched is None and self._last_logged_in_id is not None:
                 candidate = self._db.get_account(self._last_logged_in_id)
                 if candidate is not None:
-                    matched = candidate
-                    linked_by = "last_login"
+                    candidate_riot_id = str(candidate.get("riot_id") or "").strip()
+                    if not candidate_riot_id or (
+                        riot_id and candidate_riot_id.casefold() == riot_id.casefold()
+                    ):
+                        matched = candidate
+                        linked_by = "last_login"
 
             if matched is None and target_account_id is not None:
                 candidate_id = self._account_id(target_account_id)

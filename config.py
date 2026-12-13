@@ -10,6 +10,11 @@ from pathlib import Path
 
 LOGGER = logging.getLogger(__name__)
 
+APP_VERSION = "1.0.2"
+GITHUB_REPO = "prfctcondition/whoami"
+GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+
 
 def _local_appdata_dir() -> Path:
     """Return %LOCALAPPDATA%, with a safe fallback for unusual environments."""
