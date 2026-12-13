@@ -2,9 +2,9 @@
 $~: whoami
 ```
 
-minimalist oled account manager & automated checker for league of legends / riot games on windows.
+**THE ONE AND ONLY** automated checker & account manager of its kind for league of legends / riot games on windows.
 
-unlike basic login switchers, **whoami** lets you bulk-add as many accounts as you want, automatically scans all of them, and safely checks every detail — currency, skins, elo, and ban status — using strictly read-only `get` requests.
+there is literally nothing else like it — unlike basic login switchers, **whoami** lets you bulk-add as many accounts as you want, automatically scans all of them, and safely checks every detail — currency, skins, elo, and ban status — using strictly read-only `get` requests.
 
 ---
 
@@ -19,9 +19,9 @@ unlike basic login switchers, **whoami** lets you bulk-add as many accounts as y
 - **bulk import & auto-scan (`scan new`)**: add dozens of accounts at once — automatically scans each one to pull riot id, server, level, rank / lp (elo), be / rp, skin count, and owned skin names (excluding system/classic placeholders).
 - **instant ban checker**: queries local riot client api to separate real `temp ban` (with unban date) and `perm ban` from non-blocking chat or honor restrictions.
 - **zero ban risk (read-only `get`)**: no forbidden, write, or client-modifying requests are ever sent — all checks run strictly via passive local `get` requests.
-- **account vault & auto-login**: store credentials encrypted with windows dpapi (no master password), edit saved passwords inline, separate `wrong pass` from `2fa`, and sign in via saved session or rpa (`pywinauto`).
+- **account vault & auto-login**: store credentials encrypted with windows dpapi
 - **smart search, tier filter & sorting**: filter by riot id, login, rank, tier, status, or skin name; sort by rank, level, be, rp, or skins count.
-- **tray & autostart**: optional windows startup and minimize-to-tray support in a resizable frameless oled interface.
+- **tray & autostart**: optional windows startup and minimize-to-tray support in a resizable frameless interface.
 
 ---
 
